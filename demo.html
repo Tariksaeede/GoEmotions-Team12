@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One typo, two models · GoEmotions</title>
+<style>
+*{box-sizing:border-box}body{background:#f4f5ed;color:#152c30;font:16px/1.5 system-ui,sans-serif;margin:0}
+main{width:min(940px,92%);margin:5vh auto}header,nav,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid #b9c7bc;padding-bottom:16px;color:#11675b}
+small,header,b{font:700 12px/1.5 ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase}
+h1{font:normal clamp(36px,6vw,66px)/1.08 Georgia,serif;letter-spacing:-.045em;margin:28px 0 10px}
+p{margin:6px 0 22px}nav{margin:28px 0 16px}button,select{background:white;border:1px solid #bac9c4;font:inherit;color:inherit;border-radius:8px;padding:9px 14px;cursor:pointer}
+button{background:#135c50;color:white;border:0}button:hover{background:#0b4139}
+section{display:grid;grid-template-columns:1fr 1fr;gap:14px}article{background:#fff;border-radius:16px;padding:clamp(16px,3vw,28px);border-top:5px solid #128371}
+article+article{border-color:#d4733e}mark{background:#ffdfb8;color:#602908;border-radius:4px;padding:0 2px}
+h2{font:normal 29px/1.25 Georgia,serif;letter-spacing:-.02em;min-height:3.75em;margin:16px 0}
+.model{border-top:1px solid #dce3df;padding:15px 0 5px;font-size:14px}
+em{display:inline-block;font:600 15px system-ui;padding:5px 10px;border-radius:6px;background:#def3e9;color:#105949;margin:9px 5px 0 0}
+.diff em{background:#fff0df;color:#813f20}
+footer{margin:19px 0}aside{color:#516560;font-size:14px;margin-top:26px;border-top:1px solid #c5d1ca;padding-top:16px}
+@media(max-width:630px){section{gap:8px}article{padding:12px;min-width:0;overflow-wrap:anywhere}h2{font-size:21px;min-height:6.25em}.model{font-size:13px}em{font-size:13px;padding:5px}nav{gap:6px}button,select{padding:8px}main{margin:20px auto}}
+</style>
+<main>
+<header><span>GoEmotions &nbsp; / &nbsp; Team 12</span><span>GTÜ · CSE 484 / 654</span></header>
+<h1>One typo, two models</h1>
+<p>Does a spelling mistake change the emotion a model sees?</p>
+<nav><div><button id="prev" aria-label="Previous comment">←</button> <span id="count"></span> <button id="next" aria-label="Next comment">→</button></div>
+<label>DistilBERT seed <select id="seed"><option>0</option><option>1</option><option>2</option></select></label></nav>
+<div aria-live="polite">
+<section></section>
+<footer><span id="gold"></span><small id="row"></small></footer>
+<p id="note"></p></div>
+<aside>Saved predictions from six selected test comments · 10% typo probability per eligible word · draw 0. Green labels match the complete gold set. Orange indicates a different set. “No label” means no score reached the threshold. These examples illustrate model behavior. See the README for aggregate results.</aside>
+</main>
+<script>
+const data={"rows": [{"id": 660, "text": ["I love you guys. Beers on me", "I lovve you guys. Beers on me"], "gold": ["love"], "base": [["love"], []], "bert": [{"threshold": 0.15, "pred": [["love"], ["amusement"]]}, {"threshold": 0.2, "pred": [["love"], ["amusement"]]}, {"threshold": 0.2, "pred": [["love"], ["amusement"]]}]}, {"id": 625, "text": ["making photos look pretty", "making photos look prettty"], "gold": ["admiration"], "base": [["admiration"], ["neutral"]], "bert": [{"threshold": 0.15, "pred": [["admiration"], ["neutral"]]}, {"threshold": 0.2, "pred": [["admiration"], ["neutral"]]}, {"threshold": 0.2, "pred": [["admiration"], ["neutral"]]}]}, {"id": 1199, "text": ["nice!! I'll try this one", "nice!! I'll try thhis one"], "gold": ["admiration"], "base": [["admiration"], ["admiration", "optimism"]], "bert": [{"threshold": 0.15, "pred": [["admiration"], ["admiration"]]}, {"threshold": 0.2, "pred": [["admiration"], ["admiration"]]}, {"threshold": 0.2, "pred": [["admiration"], ["admiration"]]}]}, {"id": 1041, "text": ["Thanks for your response", "Thanks for your rsponse"], "gold": ["gratitude"], "base": [["gratitude"], ["gratitude"]], "bert": [{"threshold": 0.15, "pred": [["gratitude"], ["gratitude"]]}, {"threshold": 0.2, "pred": [["gratitude"], ["gratitude"]]}, {"threshold": 0.2, "pred": [["gratitude"], ["gratitude"]]}]}, {"id": 1489, "text": ["Ahhh, I see it now. Thanks.", "Ahhh, I see it now. Tanks."], "gold": ["gratitude"], "base": [["gratitude"], []], "bert": [{"threshold": 0.15, "pred": [["gratitude"], ["neutral"]]}, {"threshold": 0.2, "pred": [["gratitude"], ["neutral"]]}, {"threshold": 0.2, "pred": [["gratitude"], ["neutral"]]}]}, {"id": 628, "text": ["She's absolutely stunning in that photo", "She's absolutely stunnnig in that photo"], "gold": ["admiration"], "base": [["admiration"], []], "bert": [{"threshold": 0.15, "pred": [["admiration"], ["admiration", "neutral"]]}, {"threshold": 0.2, "pred": [["admiration"], ["admiration", "neutral"]]}, {"threshold": 0.2, "pred": [["admiration"], ["admiration", "neutral"]]}]}], "threshold": 0.65};
+const el=id=>document.getElementById(id);
+let index=0;
+function add(parent,tag,value){
+  const child=document.createElement(tag);
+  child.textContent=value;
+  parent.append(child);
+  return child;
+}
+function render(){
+  const r=data.rows[index], bert=r.bert[el('seed').selectedIndex];
+  const panel=document.querySelector('section');
+  panel.replaceChildren();
+  el('count').textContent=' '+(index+1)+' / '+data.rows.length+' ';
+  el('row').textContent='Test row '+r.id+' · zero-based';
+  el('gold').textContent='Gold label · '+r.gold.join(', ');
+  const models=[['TF-IDF + LR',data.threshold,r.base],['DistilBERT',bert.threshold,bert.pred]];
+  r.text.forEach((text,i)=>{
+    const card=add(panel,'article','');
+    add(card,'b',i?'With typo':'Clean comment');
+    const title=add(card,'h2','');
+    text.split(' ').forEach((word,j)=>{
+      if(j) title.append(' ');
+      if(i && word!==r.text[0].split(' ')[j]) add(title,'mark',word);
+      else title.append(word);
+    });
+    for(const [name,t,pair] of models){
+      const line=add(card,'div',name+' · '+t.toFixed(2));
+      line.className='model'+(pair[i].join()===r.gold.join()?'':' diff');
+      add(line,'br','');
+      for(const item of pair[i].length?pair[i]:['No label']) add(line,'em',item);
+    }
+  });
+  const changed=models.filter(m=>m[2][0].join()!==m[2][1].join());
+  el('note').textContent=changed.length===2?'Both models changed their predictions.':changed.length?'Only '+changed[0][0]+' changed its prediction.':'Both models kept their original predictions.';
+}
+el('next').onclick=()=>{index=(index+1)%data.rows.length;render()};
+el('prev').onclick=()=>{index=(index+data.rows.length-1)%data.rows.length;render()};
+el('seed').onchange=render;
+render();
+</script></html>
