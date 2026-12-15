@@ -1,0 +1,6 @@
+category,idx,text_clean,text_typo,changed_words,gold,pred_typo_baseline
+1. Empty prediction,1424,Best sub ever,Bets sub ever,Best→Bets,admiration,(empty)
+2. Shift to neutral,4797,More Nice Guy IMO.,More Ncie Guy IMO.,Nice→Ncie,admiration,neutral
+3. Spurious extra label,5152,Love the username <3,Love the usrename <3,username→usrename,love,"admiration, love"
+4. Partial loss (multi-label),3688,Wow. Did not realize [NAME] was a top 20,Wow. Did not relize [NAME] was a top 20,realize→relize,"realization, surprise",surprise
+5. Shift to a wrong emotion,2076,I really love how this team responds to injuries,I really loev how this team responds to injuries,love→loev,love,disappointment

@@ -1,0 +1,7 @@
+category,n,emotion_lost,keyword_typo,share_%
+1. Empty prediction,45,29,24,25.3
+2. Shift to neutral,22,22,20,12.4
+3. Spurious extra label,54,0,0,30.3
+4. Partial loss (multi-label),24,24,23,13.5
+5. Shift to a wrong emotion,33,30,26,18.5
+Total,178,105,93,100.0
