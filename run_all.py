@@ -70,7 +70,6 @@ def load_data(data_dir):
                 sep="\t",
                 header=None,
                 names=["text", "labels", "id"],
-                quoting=3,
                 keep_default_na=False,
                 dtype=str,
             )
@@ -152,6 +151,79 @@ class Bootstrap:
 
     def macro_f1(self, p):
         return self.per_label_f1(p).mean(1)
+
+
+# ---------------------------------------------------------------- error analysis (Rümeysa, ADIM 4.6)
+CAT_EN = {"1. Boş tahmin": "1. Empty prediction", "2. Neutral'a kayma": "2. Shift to neutral",
+          "3. Fazladan etiket ekleme": "3. Spurious extra label",
+          "4. Çok etiketli kısmi kayıp": "4. Partial loss (multi-label)",
+          "5. Yanlış etikete kayma": "5. Shift to a wrong emotion"}
+
+
+def error_analysis(clf, tfidf, Xte, Xte_typo, yte, p_clean, p_typo, names, out, manual_csv):
+    """Baseline errors caused by typos (10%, draw 0): exactly right on clean text, wrong with typos."""
+    tok = r"\[[^\[\]\n]*\]|[A-Za-z]+|[^A-Za-z\[\]]+|[\[\]]"
+    labs = lambda row: [names[j] for j in range(len(row)) if row[j] == 1]
+    split = lambda s: [x.strip() for x in s.split(",") if x.strip()] if isinstance(s, str) else []
+    right_clean = (p_clean == yte).all(axis=1)
+    idx = np.where(right_clean & (p_typo != yte).any(axis=1))[0]
+
+    feats = tfidf.get_feature_names_out(); vocab = tfidf.vocabulary_
+    single = np.array([" " not in f for f in feats])
+    keywords = {}
+    for j, n in enumerate(names):  # top-30 single-word features per emotion
+        coef = np.where(single, clf.estimators_[j].coef_[0], -np.inf)
+        keywords[n] = set(feats[np.argsort(coef)[::-1][:30]])
+
+    rows = []
+    for i in idx:
+        gold, pt = labs(yte[i]), labs(p_typo[i])
+        a, b = re.findall(tok, Xte[i]), re.findall(tok, Xte_typo[i])
+        changed = [(x, y) for x, y in zip(a, b) if x != y]
+        lost = [e for e in gold if e not in pt]; gained = [e for e in pt if e not in gold]
+        if not pt: cat = "1. Empty prediction"
+        elif set(pt) == {"neutral"} and set(gold) - {"neutral"}: cat = "2. Shift to neutral"
+        elif not lost: cat = "3. Spurious extra label"
+        elif not gained and len(gold) >= 2: cat = "4. Partial loss (multi-label)"
+        else: cat = "5. Shift to a wrong emotion"
+        kw = any(x.lower() in keywords[e] for e in lost for x, _ in changed)
+        emo_lost = any(e != "neutral" for e in lost)
+        rows.append({"idx": int(i), "text_clean": Xte[i], "text_typo": Xte_typo[i],
+                     "changed_words": ", ".join(f"{x}\u2192{y}" for x, y in changed),
+                     "gold": ", ".join(gold), "pred_clean": ", ".join(labs(p_clean[i])),
+                     "pred_typo": ", ".join(pt) if pt else "(empty)", "lost": ", ".join(lost),
+                     "gained": ", ".join(gained), "keyword_typo": kw,
+                     "typo_is_real_word": any(y.lower() in vocab for _, y in changed),
+                     "category": cat, "emotion_lost": emo_lost, "keyword_typo_emotion": emo_lost and kw})
+    err = pd.DataFrame(rows)
+    err.to_csv(out / "error_analysis_all_errors.csv", index=False)
+    tab = err.groupby("category").agg(n=("idx", "size"), emotion_lost=("emotion_lost", "sum"),
+                                      keyword_typo=("keyword_typo_emotion", "sum")).reset_index()
+    tab["share_%"] = (100 * tab.n / tab.n.sum()).round(1)
+    tab = pd.concat([tab, pd.DataFrame([{"category": "Total", "n": tab.n.sum(), "emotion_lost": tab.emotion_lost.sum(),
+                                         "keyword_typo": tab.keyword_typo.sum(), "share_%": 100.0}])], ignore_index=True)
+    tab.to_csv(out / "error_analysis_summary.csv", index=False)
+    back = int(((p_typo == yte).all(axis=1) & ~right_clean).sum())
+    print(f"\nError analysis: {len(err)} of {int(right_clean.sum())} exactly-right comments became wrong "
+          f"({back} the other way); {int(err.typo_is_real_word.sum())} typos formed a known word")
+    print(tab.to_string(index=False))
+
+    if not Path(manual_csv).exists():  # manual review of 40 sampled errors (seed 42), filled in by hand
+        print(f"(manual review file {manual_csv} not found: agreement and examples skipped)")
+        return
+    m = pd.read_csv(manual_csv, keep_default_na=False)
+    applicable = m[m.anahtar_dogru_mu != "-"]
+    print(f"Manual check: category rule {(m.kategori_dogru_mu == 'E').sum()}/{len(m)}, keyword rule "
+          f"{(applicable.anahtar_dogru_mu == 'E').sum()}/{len(applicable)}, debatable gold labels "
+          f"{m['not'].str.contains('Gold debatable').sum()}")
+    m["category"] = m.kategori.map(CAT_EN)
+    good = m[(m.kategori_dogru_mu == "E") & m.anahtar_dogru_mu.isin(["E", "-"]) & (m["not"] == "")
+             & ~m.text_clean.str.contains("fuck|cunt", case=False)]
+    ex = (good.assign(L=good.text_clean.str.len()).sort_values("L").groupby("category").head(1)
+          .sort_values("category")[["category", "idx", "text_clean", "text_typo", "changed_words", "gold", "pred_typo"]]
+          .rename(columns={"pred_typo": "pred_typo_baseline"}))
+    ex["pred_typo_baseline"] = ex.pred_typo_baseline.replace("(boş)", "(empty)")
+    ex.to_csv(out / "error_analysis_examples.csv", index=False)
 
 
 # ---------------------------------------------------------------- DistilBERT
@@ -303,7 +375,12 @@ def main():
         help="folder with train/dev/test.tsv and emotions.txt",
     )
     ap.add_argument(
-        "--skip-bert", action="store_true", help="baseline only (no GPU needed)"
+        "--skip-bert", action="store_true", help="baseline and error analysis only (no GPU needed)"
+    )
+    ap.add_argument(
+        "--manual-csv",
+        default="error_analysis/error_analysis_manual_check_40_filled.csv",
+        help="hand-filled review of 40 sampled baseline errors",
     )
     args = ap.parse_args()
     out = Path(args.out)
@@ -405,6 +482,8 @@ def main():
         f"typo (10%, draw 0) {macro(yte, bp[(0.10, 0)]):.4f}"
     )
     print(bt.round(4).to_string(index=False))
+    error_analysis(clf, tfidf, Xte, typo_texts[(0.10, 0)], yte, bp_clean, bp[(0.10, 0)],
+                   names, out, args.manual_csv)
     if args.skip_bert:
         print(f"\nDone (baseline only). Outputs in {out.resolve()}")
         return

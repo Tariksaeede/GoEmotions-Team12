@@ -42,7 +42,7 @@ python build_demo.py
 python verify.py
 ```
 
-The first command writes baseline scores, row predictions and installed versions under `outputs/`. The builder combines these with the team's [saved predictions](reference/) and [HTML template](demo.template.html). The verifier checks the baseline, primary scores, 27 comparisons and error indices. Keep the test rows in their original order.
+The first command writes baseline scores, row predictions and installed versions under `outputs/`, and rebuilds the error-analysis tables (178 errors, categories, manual-review agreement, examples) from the completed review in `error_analysis/`. The builder combines these with the team's [saved predictions](reference/) and [HTML template](demo.template.html). The verifier checks the baseline, primary scores, 27 comparisons and error indices. Keep the test rows in their original order.
 
 ### 3. Fine-tune DistilBERT if needed
 

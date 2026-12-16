@@ -45,7 +45,6 @@ def load_split(name):
         sep="\t",
         header=None,
         names=["text", "labels", "id"],
-        quoting=3,
         keep_default_na=False,
         dtype=str,
     )
