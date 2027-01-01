@@ -63,9 +63,19 @@ A CUDA GPU is recommended. The smoke test runs a tiny random model without downl
 4. Apply deletion, duplication or adjacent swaps to alphabetic words of at least four letters, preserving bracketed placeholders. Test 5%, 10% and 20% selection probabilities with three draws each. Draw 0 at 10% changed 3,719 of 37,661 eligible words in 2,587 comments.
 5. Compare predictions on the same rows. Macro-F1 weights all labels equally. Drop in points is 100 × (clean F1 − typo F1). Advantage is the baseline drop minus the DistilBERT drop. Resample paired test rows 1,000 times for percentile intervals.
 
+## Seeds
+
+| What | Seed |
+|---|---|
+| DistilBERT training (initialization, dropout, data order) | 0, 1, 2 (`TRAIN_SEEDS` in `run_all.py`) |
+| Typo generator, comment *i* in draw *g* | *g* × 1,000,003 + *i*; draws 0, 1, 2 at each rate |
+| Paired bootstrap (1,000 resamples) and NumPy global seed | 42 (`SEED` in `run_all.py`) |
+| Logistic regression (`random_state`) | 42 |
+| Manual-review sample of 40 baseline errors | 42 |
+
 ## Primary results
 
-10% selection probability, typo draw 0. Confidence intervals refer to the advantage in points.
+10% selection probability, typo draw 0. Confidence intervals refer to the advantage in points. This table is reproduced by `python run_all.py --data-dir data --out outputs` (step 3), which writes `outputs/primary_results.csv`.
 
 | Model | Threshold | Clean F1 | Typo F1 | Drop | Advantage | 95% CI |
 |---|---:|---:|---:|---:|---:|---|
