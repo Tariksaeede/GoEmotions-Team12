@@ -1,0 +1,5 @@
+seed,exact_clean,became_wrong,pct,back,emotion_lost,keyword,2. Shift to neutral,3. Spurious extra label,4. Partial loss (multi-label),5. Shift to a wrong emotion,1. Empty prediction
+0,1710,124,7.3,107,74,65,38,50,11,25,
+1,2053,154,7.5,102,89,75,49,65,11,29,
+2,2074,144,6.9,110,86,75,43,58,9,29,5.0
+baseline,1626,178,10.9,97,105,93,22,54,24,33,45.0

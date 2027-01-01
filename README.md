@@ -83,6 +83,7 @@ Across all three typo draws at 10%, mean drops were 2.06 and 1.57 points respect
 - [Main notebook](GoEmotions_Team12.ipynb) includes setup and baseline in ADIM 0–4.5. ADIM 5–9 and legacy report exports concern a preliminary run. For final comparisons use ADIM 5.3–5.5 at the end or the reference tables.
 - [Error analysis](error_analysis/Rumeysa_ErrorAnalysis.ipynb) runs through ADIM 4.6.4. In Colab, upload the [completed review](error_analysis/error_analysis_manual_check_40_filled.csv) to the runtime before 4.6.4. The blank sample, examples and detailed rows are in the same folder.
 - [Report](reports/Team12_ErrorAnalysis_section.pdf) and [category counts](error_analysis/error_analysis_summary.csv) cover the 178 of 1,626 exact baseline matches that became incorrect. Another 97 changed from incorrect to correct. In 93 of 105 cases that lost a non-neutral emotion, a top-30 keyword was corrupted. This association alone does not establish causation.
+- [DistilBERT error analysis](error_analysis/distilbert/) applies the same five categories to the three DistilBERT seeds using the saved predictions, without a GPU. Run `python error_analysis/distilbert/bert_ea.py --data-dir data` after step 2. For seed 1, 154 of 2,053 exact matches became incorrect; only 60 of them are also baseline errors.
 
 ## Software versions
 
